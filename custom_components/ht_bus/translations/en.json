@@ -1,0 +1,50 @@
+{
+    "config": {
+        "abort": {
+            "already_configured": "Device is already configured"
+        },
+        "error": {
+            "cannot_connect": "Failed to connect",
+            "invalid_auth": "Invalid authentication",
+            "unknown": "Unexpected error"
+        },
+        "flow_title": "Bellavim BUS Create",
+        "step": {
+            "user": {
+                "data": {
+                    "baud_rate": "\u6ce2\u7279\u7387",
+                    "bus_id": "HTBus\u603b\u7ebfID",
+                    "check_digit": "\u6821\u9a8c\u4f4d",
+                    "connection_type": "\u901a\u4fe1\u65b9\u5f0f",
+                    "data_bit": "\u6570\u636e\u4f4d",
+                    "ip": "HTBus\u670d\u52a1IP",
+                    "port": "HTBus\u670d\u52a1\u7aef\u53e3",
+                    "serial_port": "\u4e32\u53e3\u7aef\u53e3",
+                    "sname": "\u540d\u79f0",
+                    "stop_bit": "\u505c\u6b62\u4f4d"
+                },
+                "description": "\u521b\u5efaBellavim DC PLC",
+                "title": "Bellavim DC PLC"
+            }
+        }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "data": {
+                    "baud_rate": "\u6ce2\u7279\u7387",
+                    "bus_id": "HTBus\u603b\u7ebfID",
+                    "check_digit": "\u6821\u9a8c\u4f4d",
+                    "connection_type": "\u901a\u4fe1\u65b9\u5f0f",
+                    "data_bit": "\u6570\u636e\u4f4d",
+                    "ip": "HTBus\u670d\u52a1IP",
+                    "port": "HTBus\u670d\u52a1\u7aef\u53e3",
+                    "serial_port": "\u4e32\u53e3\u7aef\u53e3",
+                    "sname": "\u540d\u79f0",
+                    "stop_bit": "\u505c\u6b62\u4f4d"
+                },
+                "description": "Additional Honeywell config options. Temperatures are set in Fahrenheit."
+            }
+        }
+    }
+}
