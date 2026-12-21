@@ -8,12 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import (
-    DOMAIN,
-    HA_DEVICE_ENTRYS_KEY,
-    HTBUS_DEVICES_KEY,
-    HTBUS_NOTYFIY_MANAGE_KEY,
-)
+from .const import DOMAIN, HTBUS_DEVICES_KEY, HTBUS_NOTYFIY_MANAGE_KEY
 from .ht_device import HTBusDevice, HTBusDeviceType, HTBusHWSceneTrigger
 from .notify import NotifyManager
 
@@ -49,6 +44,7 @@ class HTBusHWSceneTriggerSensorEntiry(SensorEntity):
         config_entry_id: str,
         device: HTBusHWSceneTrigger,
     ) -> None:
+        """."""
         self.__config_entry_id = config_entry_id
         self.__device = device
         self._attr_unique_id = device.uuid
@@ -82,15 +78,15 @@ class HTBusHWSceneTriggerSensorEntiry(SensorEntity):
 
     async def async_added_to_hass(self) -> None:
         """."""
-        notifyManage: NotifyManager = self.hass.data[DOMAIN][HTBUS_NOTYFIY_MANAGE_KEY]
-        notifyManage.add_hw_scene_trigger_callback(
+        notify_manage: NotifyManager = self.hass.data[DOMAIN][HTBUS_NOTYFIY_MANAGE_KEY]
+        notify_manage.add_hw_scene_trigger_callback(
             self.__config_entry_id, self.__device.addr, self.on_hw_scene_trigger
         )
 
     async def async_will_remove_from_hass(self) -> None:
         """."""
-        notifyManage: NotifyManager = self.hass.data[DOMAIN][HTBUS_NOTYFIY_MANAGE_KEY]
-        notifyManage.remove_hw_scene_trigger_callback(
+        notify_manage: NotifyManager = self.hass.data[DOMAIN][HTBUS_NOTYFIY_MANAGE_KEY]
+        notify_manage.remove_hw_scene_trigger_callback(
             self.__config_entry_id, self.__device.addr
         )
 

@@ -58,10 +58,10 @@ _LOGGER.setLevel(logging.INFO)
 # TODO List the platforms that you want to support.
 # For your initial PR, limit it to 1 platform.
 PLATFORMS: list[Platform] = [
-    Platform.LIGHT,
-    Platform.SWITCH,
     Platform.BUTTON,
+    Platform.LIGHT,
     Platform.SENSOR,
+    Platform.SWITCH,
 ]
 
 
@@ -111,7 +111,7 @@ def __save_device_data_from_pc_client(jsonStr: str, htbusEntity: HTBusEntity) ->
 
 def receive_data_from_pc_tcp_client_thread(clientId: str, data: bytes):
     """接收PC客户端数据Callback,运行在子线程中."""
-    _LOGGER.info("收到来自%s的数据：%d", clientId, len(data))
+    # _LOGGER.info("收到来自%s的数据：%d %s", clientId, len(data), data.hex())
 
     msgList = parseHelp.parse_data_from_pc_client(data)
     if len(msgList) <= 0:
@@ -291,9 +291,9 @@ def async_htbus_tcp_client_status_changed(
 
 def __received_data_from_upd_multicast(ip: str, port: int, data: bytes):
     """接收到udp组播发来的数据."""
-    _LOGGER.info(
-        "__received_data_from_upd_multicast--->%s  %s %s", ip, port, data.hex()
-    )
+    # _LOGGER.info(
+    #     "__received_data_from_upd_multicast--->%s  %s %s", ip, port, data.hex()
+    # )
     if len(data) != 12 or data.hex().upper() != "AABB00010000000000000000":
         _LOGGER.warning("数据长度不够或者与定义不符")
         return
@@ -354,7 +354,7 @@ tcpServer: TcpServer = None
 
 def send_data_to_htbus_callback(config_entry_id: str, buf: bytes):
     """将数据发向总线的callback."""
-    print(f"send data to htbus, data seize: {len(buf)}")
+    # print(f"send data to htbus, data seize: {len(buf)} {buf.hex()}")
 
     htbus_entity = htBusManager.get_htbus_entity(config_entry_id)
     if htbus_entity is None:
@@ -388,7 +388,7 @@ def send_data_to_htbus_callback(config_entry_id: str, buf: bytes):
 
 def async_received_data_from_serial(config_entry_id: str, buf: bytes):
     """从串口接收到数据."""
-    _LOGGER.info("received from serial data:%d", len(buf))
+    # _LOGGER.info("received from serial data:%d %s", len(buf), buf.hex())
     try:
         msg_list = parseHelp.parse_data_from_serial_htbus(config_entry_id, buf)
         for msg in msg_list:
@@ -590,7 +590,7 @@ def _process_system_stop(hass: HomeAssistant, entry: ConfigEntry):
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Set up ht bus from a config entry."""
 
-    print(f"entry.entry_id--->{entry.entry_id}")
+    # print(f"entry.entry_id--->{entry.entry_id}")
 
     if not entry.update_listeners:
         entry.add_update_listener(async_update_options)

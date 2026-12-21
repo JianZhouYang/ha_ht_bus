@@ -6,12 +6,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import (
-    DOMAIN,
-    HA_DEVICE_ENTRYS_KEY,
-    HTBUS_DEVICES_KEY,
-    HTBUS_NOTYFIY_MANAGE_KEY,
-)
+from .const import DOMAIN, HTBUS_DEVICES_KEY, HTBUS_NOTYFIY_MANAGE_KEY
 from .ht_device import HTBusDevice, HTBusDeviceType, HTBusPanel
 from .notify import NotifyManager
 
@@ -47,6 +42,7 @@ class HTBusPanelButton(ButtonEntity):
         device: HTBusPanel,
         key_index: int = 0,
     ) -> None:
+        """."""
         self.__config_entry_id = config_entry_id
         self.__device = device
         self.__key_index = key_index

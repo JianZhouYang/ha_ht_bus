@@ -10,12 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import (
-    DOMAIN,
-    HA_DEVICE_ENTRYS_KEY,
-    HTBUS_DEVICES_KEY,
-    HTBUS_NOTYFIY_MANAGE_KEY,
-)
+from .const import DOMAIN, HTBUS_DEVICES_KEY, HTBUS_NOTYFIY_MANAGE_KEY
 from .ht_device import HTBusDevice, HTBusDeviceType, HTBusRelay
 from .notify import NotifyManager
 
@@ -51,6 +46,7 @@ class HTBusSwitchEntity(SwitchEntity):
         device: HTBusRelay,
         channel_num: int = 0,
     ) -> None:
+        """."""
         self.__config_entry_id = config_entry_id
         self.__device = device
         self.__channel_num = channel_num
@@ -81,8 +77,8 @@ class HTBusSwitchEntity(SwitchEntity):
 
     async def async_added_to_hass(self) -> None:
         """."""
-        notifyManage: NotifyManager = self.hass.data[DOMAIN][HTBUS_NOTYFIY_MANAGE_KEY]
-        notifyManage.add_relay_callback(
+        notify_manage: NotifyManager = self.hass.data[DOMAIN][HTBUS_NOTYFIY_MANAGE_KEY]
+        notify_manage.add_relay_callback(
             self.__config_entry_id,
             self.__device.addr,
             self.__channel_num,
@@ -91,8 +87,8 @@ class HTBusSwitchEntity(SwitchEntity):
 
     async def async_will_remove_from_hass(self) -> None:
         """."""
-        notifyManage: NotifyManager = self.hass.data[DOMAIN][HTBUS_NOTYFIY_MANAGE_KEY]
-        notifyManage.remove_relay_callback(
+        notify_manage: NotifyManager = self.hass.data[DOMAIN][HTBUS_NOTYFIY_MANAGE_KEY]
+        notify_manage.remove_relay_callback(
             self.__config_entry_id, self.__device.addr, self.__channel_num
         )
 
