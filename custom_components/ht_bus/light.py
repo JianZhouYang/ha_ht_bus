@@ -65,7 +65,7 @@ class HTBusLightEntity(LightEntity):
             "identifiers": {
                 (DOMAIN, self.__device.uuid)
             },  # 必须与注册设备时的设备信息中的identifiers一致，才能与对应设备绑定
-            "name": f"[{self.__device.addr}]_{HTBusDeviceType.get_type_name(self.__device.type)}",
+            "name": f"[{self.__device.addr}]_{HTBusDeviceType.get_type_name(self.__device.type)}_{self.__device.uuid}",
             "model": self.__device.modeName,
             "manufacturer": self.__device.manufacturer,
             "serial_number": self.__device.uuid,
@@ -174,7 +174,7 @@ class HTBusLightGroupEntity(LightEntity):
             "identifiers": {
                 (DOMAIN, self.__device.uuid)
             },  # 必须与注册设备时的设备信息中的identifiers一致，才能与对应设备绑定
-            "name": f"{HTBusDeviceType.get_type_name(self.__device.type)}_{self.__device.uuid}",
+            "name": f"{HTBusDeviceType.get_type_name(self.__device.type)}_{self.__device.uuid}_{self.__device.uuid}",
             "model": self.__device.modeName,
             "manufacturer": self.__device.manufacturer,
             "serial_number": self.__device.uuid,

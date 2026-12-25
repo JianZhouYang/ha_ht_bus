@@ -682,7 +682,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
             identifiers={
                 (DOMAIN, dev_info.uuid)
             },  # 关键:唯一标识,实体通过identifiers与设备绑定
-            name=f"[{dev_info.addr}]_{HTBusDeviceType.get_type_name(dev_info.type)}",
+            name=f"[{dev_info.addr}]_{HTBusDeviceType.get_type_name(dev_info.type)}_{dev_info.uuid}",
             model=dev_info.modeName,
             manufacturer=dev_info.manufacturer,
             serial_number=dev_info.uuid,
