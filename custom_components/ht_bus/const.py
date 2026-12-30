@@ -1,9 +1,5 @@
 """Constants for the ht bus integration."""
 
-import socket
-
-import netifaces
-
 DOMAIN = "ht_bus"
 
 # 定义单选选项的值
@@ -15,6 +11,8 @@ CONF_BUS_ID = "bus_id"
 CONF_CONNECTION_TYPE = "connection_type"
 CONF_TCP_IP = "ip"
 CONF_TCP_PORT = "port"
+# 允许访问 TCP 服务与组播回复的电脑 IP,多个用逗号分隔
+CONF_PC_IP = "pc_ip"
 # 串口端口
 CONF_SERIAL_PORT = "serial_port"
 # 校验位
@@ -68,19 +66,8 @@ HTBUS_DEVICES_TYPE_DICT = {
 }
 
 
-def get_local_ip():
-    """通过s获取本地ip."""
-    for interface in netifaces.interfaces():
-        addrs = netifaces.ifaddresses(interface)
-        if netifaces.AF_INET in addrs:
-            for link in addrs[netifaces.AF_INET]:
-                ip = link["addr"]
-                if not ip.startswith("127."):
-                    return ip
-    return "0.0.0.0"
-
-
-def get_local_ip_by_socket():
-    """通过socket获取本地ip."""
-    hostname = socket.gethostname()
-    return socket.gethostbyname(hostname)
+def parse_pc_ips(value: str | None) -> set[str]:
+    """解析允许的电脑 IP 列表."""
+    if not value:
+        return set()
+    return {ip.strip() for ip in value.split(",") if ip.strip()}

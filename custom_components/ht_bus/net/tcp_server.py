@@ -7,7 +7,10 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class TcpServer:
-    def __init__(self, host="0.0.0.0", port=9800, callback=None):
+    """."""
+
+    def __init__(self, host="0.0.0.0", port=9800, callback=None, allow_ip=None) -> None:
+        """."""
         self.__host = host
         self.__port = port
         self.__running = False
@@ -16,6 +19,7 @@ class TcpServer:
         self.__client_threads: list[threading.Thread] = []
         self.__lock = threading.Lock()
         self.__callback = callback
+        self.__allow_ip = allow_ip
 
     def stop(self):
         """TCP 服务关闭."""
@@ -55,10 +59,9 @@ class TcpServer:
     def send(self, clientId: str, data: bytes):
         """发送数据."""
         # _LOGGER.info("to %s send data %s", clientId, data.hex())
-        for k, client_sock in self.__sockMap.items():
-            if clientId == k:
-                client_sock.sendall(data)
-            break
+        client_sock = self.__sockMap.get(clientId)
+        if client_sock is not None:
+            client_sock.sendall(data)
 
     def __run(self):
         self.__running = True
@@ -75,6 +78,12 @@ class TcpServer:
             while self.__running:
                 try:
                     client_socket, client_addr = server.accept()
+                    if self.__allow_ip is not None and not self.__allow_ip(
+                        client_addr[0]
+                    ):
+                        _LOGGER.warning("拒绝来自 %s 的 TCP 连接", client_addr[0])
+                        client_socket.close()
+                        continue
                     # client_socket.settimeout(2)
                     self.__sockMap[f"{client_addr[0]}:{client_addr[1]}"] = client_socket
                     client_thread = threading.Thread(

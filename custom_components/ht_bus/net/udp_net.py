@@ -1,24 +1,24 @@
 """UDP NET."""
 
-import asyncio
 import logging
 import socket
 import struct
 import threading
 import time
 
-import netifaces
-
 _LOGGER = logging.getLogger(__name__)
 
 
 class MulticastReceiver:
+    """."""
+
     def __init__(
         self,
         host: str,
         port: int,
         reveive_callback=None,
-    ):
+    ) -> None:
+        """."""
         self.host = host
         self.port = port
         self.__reveive_callback = reveive_callback

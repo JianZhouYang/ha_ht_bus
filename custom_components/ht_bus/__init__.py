@@ -8,6 +8,7 @@ import os
 
 from serialx import SerialException
 
+from homeassistant.components.network import async_get_source_ip
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.core import Event, HomeAssistant
@@ -20,6 +21,7 @@ from .const import (
     CONF_CHECK_DIGIT,
     CONF_CONNECTION_TYPE,
     CONF_DATA_BIT,
+    CONF_PC_IP,
     CONF_SERIAL_PORT,
     CONF_STOP_BIT,
     CONF_TCP_IP,
@@ -36,7 +38,7 @@ from .const import (
     HTBUS_MULTICAST_PORT,
     HTBUS_NOTYFIY_MANAGE_KEY,
     TCP_SERVER_P0ORT,
-    get_local_ip,
+    parse_pc_ips,
 )
 from .ht_bus_manager import HTBusEntity, HTBusManager
 from .ht_device import (
@@ -112,6 +114,10 @@ def __save_device_data_from_pc_client(jsonStr: str, htbusEntity: HTBusEntity) ->
 
 def receive_data_from_pc_tcp_client_thread(clientId: str, data: bytes):
     """接收PC客户端数据Callback,运行在子线程中."""
+    client_ip = clientId.rsplit(":", 1)[0]
+    if not htBusManager.is_pc_allowed(client_ip):
+        _LOGGER.warning("拒绝来自 %s 的 TCP 数据", client_ip)
+        return
     # _LOGGER.info("收到来自%s的数据：%d %s", clientId, len(data), data.hex())
 
     msgList = parseHelp.parse_data_from_pc_client(data)
@@ -192,10 +198,9 @@ def receive_data_from_pc_tcp_client_thread(clientId: str, data: bytes):
                     )
                     entity_list.append(ha_entity)
 
-                local_ip = get_local_ip()
                 info = HTBusIntegrationInfo(
                     DC_PLC_TYPE,
-                    local_ip,
+                    htBusManager.local_ip,
                     TCP_SERVER_P0ORT,
                     1,
                     0,
@@ -303,6 +308,10 @@ def __received_data_from_upd_multicast(ip: str, port: int, data: bytes):
     if unpacked_data[2] != 0:
         return
 
+    if not htBusManager.is_pc_allowed(ip):
+        _LOGGER.warning("拒绝来自 %s 的组播请求", ip)
+        return
+
     try:
         entity_list: list[HAEntity] = []
         entries = htBusManager.hass.config_entries.async_entries(DOMAIN)
@@ -326,10 +335,9 @@ def __received_data_from_upd_multicast(ip: str, port: int, data: bytes):
             )
             entity_list.append(ha_entity)
 
-        local_ip = get_local_ip()
         info = HTBusIntegrationInfo(
             DC_PLC_TYPE,
-            local_ip,
+            htBusManager.local_ip,
             TCP_SERVER_P0ORT,
             1,
             0,
@@ -398,6 +406,12 @@ def async_received_data_from_serial(config_entry_id: str, buf: bytes):
         print(e)
 
 
+def release_all() -> None:
+    """释放所有资源."""
+    htBusManager.release()
+    main_stop()
+
+
 def main_stop():
     """集成删除时，关闭相关服务."""
     global multicast
@@ -409,6 +423,14 @@ def main_stop():
     if tcpServer is not None:
         tcpServer.stop()
     tcpServer = None
+
+
+def _refresh_allowed_pc_ips(hass: HomeAssistant) -> None:
+    """从所有配置条目重新计算允许访问的电脑 IP."""
+    allowed_ips: set[str] = set()
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        allowed_ips.update(parse_pc_ips(entry.data.get(CONF_PC_IP)))
+    htBusManager.set_allowed_pc_ips(allowed_ips)
 
 
 def main_run():
@@ -425,7 +447,10 @@ def main_run():
 
     global tcpServer
     tcpServer = TcpServer(
-        "0.0.0.0", TCP_SERVER_P0ORT, receive_data_from_pc_tcp_client_thread
+        "0.0.0.0",
+        TCP_SERVER_P0ORT,
+        receive_data_from_pc_tcp_client_thread,
+        allow_ip=htBusManager.is_pc_allowed,
     )
     tcpServer.startup()
 
@@ -596,6 +621,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     # 获取设备管理对象
     device_registry = dr.async_get(hass)
 
+    _refresh_allowed_pc_ips(hass)
+
     if not htBusManager.is_init:
         # _LOGGER.info("HTBusManager--->init")
 
@@ -605,7 +632,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
             REFRESH_DEVICE_REGISTER_ACTION_EVENT, handle_refresh_deveice_register_action
         )
 
-        htBusManager.ensureInitialized(hass, listener)
+        local_ip = await async_get_source_ip(hass)
+        htBusManager.ensureInitialized(hass, listener, local_ip)
 
         hass.data[DOMAIN] = {
             HTBUS_NOTYFIY_MANAGE_KEY: htBusNotifyManager,
@@ -722,6 +750,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 async def async_remove_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> None:
     """集成条目删除."""
     # _LOGGER.info("Async_remove_entry------>")
+    _refresh_allowed_pc_ips(hass)
     connect_type = config_entry.data[CONF_CONNECTION_TYPE]
 
     if config_entry.update_listeners:
@@ -729,18 +758,20 @@ async def async_remove_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> 
 
     clean_device_cache_data_from_hass(hass, config_entry.entry_id)
 
-    htBusManager.remove_htbus_entity(config_entry.entry_id)
+    await hass.async_add_executor_job(
+        htBusManager.remove_htbus_entity,
+        config_entry.entry_id,
+    )
+
     if connect_type == CONN_TYPE_TCP:
         htBusManager.remove_htbus_tcp_client(config_entry.entry_id)
     else:
-        # await htBusManager.async_remove_htbus_serial(config_entry.entry_id)
         hass.async_create_task(
             htBusManager.async_remove_htbus_serial(config_entry.entry_id)
         )
 
     if htBusManager.htbus_entity_empty():
-        htBusManager.release()
-        main_stop()
+        await hass.async_add_executor_job(release_all)
 
 
 async def async_update_options(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -749,6 +780,8 @@ async def async_update_options(hass: HomeAssistant, entry: ConfigEntry) -> None:
     # 如果通过条目配置选项进行修改时,界面传入的数据保存在entry.options
     # 条目配置进行保存后,回调此方法,参数在entry.options中保存
     # 可以使用hass.config_entries.async_update_entry()更新条目的标题及data数据,这里在OptionsFlow中去更新
+    _refresh_allowed_pc_ips(hass)
+    htBusManager.check_bus_id_changed(entry.entry_id, entry.data[CONF_BUS_ID])
     connect_type = entry.data[CONF_CONNECTION_TYPE]
     if connect_type == CONN_TYPE_TCP:
         new_ip = entry.data[CONF_TCP_IP]

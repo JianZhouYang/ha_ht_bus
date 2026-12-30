@@ -1,6 +1,7 @@
 """."""
 
 import os
+import threading
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 
@@ -87,6 +88,14 @@ class HTBusEntity:
         """."""
         return self.__bus_id
 
+    def bus_id_changed(self, new_bus_id: int) -> bool:
+        """比较总线ID,不同时更新并返回 True."""
+        if self.__bus_id == new_bus_id:
+            return False
+
+        self.__bus_id = new_bus_id
+        return True
+
     @property
     def file(self) -> str:
         """."""
@@ -142,6 +151,9 @@ class HTBusManager:
     __htbus_entity_map: dict[str, HTBusEntity] = {}
     __htbus_tcp_client_map: dict[str, TcpClient] = {}
     __htbus_serial_map: dict[str, HTSerial] = {}
+    __local_ip: str = "0.0.0.0"
+    __allowed_pc_ips: frozenset[str] = frozenset()
+    __allowed_pc_ips_lock = threading.Lock()
 
     @property
     def is_init(self) -> bool:
@@ -153,15 +165,29 @@ class HTBusManager:
         """."""
         return self.__hass
 
+    @property
+    def local_ip(self) -> bool:
+        """."""
+        return self.__local_ip
+
+    def set_allowed_pc_ips(self, ips: set[str]) -> None:
+        """设置允许访问的电脑 IP."""
+        with self.__allowed_pc_ips_lock:
+            self.__allowed_pc_ips = frozenset(ips)
+
+    def is_pc_allowed(self, ip: str) -> bool:
+        """判断电脑 IP 是否允许访问."""
+        with self.__allowed_pc_ips_lock:
+            return ip in self.__allowed_pc_ips
+
     def ensureInitialized(
-        self,
-        hass: HomeAssistant,
-        listener: CALLBACK_TYPE,
+        self, hass: HomeAssistant, listener: CALLBACK_TYPE, local_ip: str = "0.0.0.0"
     ):
         """."""
         self.__hass = hass
         self.__is_init = True
         self.__listener = listener
+        self.__local_ip = local_ip
 
     def release(self):
         """."""
@@ -200,6 +226,13 @@ class HTBusManager:
         client = self.__htbus_entity_map.get(entry_id)
         if client is not None:
             return client.ip_port_changed(new_ip, new_port)
+        return False
+
+    def check_bus_id_changed(self, entry_id: str, new_bus_id: int) -> bool:
+        """."""
+        client = self.__htbus_entity_map.get(entry_id)
+        if client is not None:
+            return client.bus_id_changed(new_bus_id)
         return False
 
     def check_serial_changed(

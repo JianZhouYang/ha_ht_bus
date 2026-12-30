@@ -49,20 +49,23 @@ class HTBusDataParser:
 
     def parse_data_from_serial(self, data: bytes) -> list[BusMessage]:
         """解析serial收到的数据."""
-        messageList = []
+        message_list = []
         self.__data.extend(data)
         array = self.__data
 
         while True:
-            dataSize = len(array)
-            if dataSize < BUS_MESSAGE_FIXED_SIZE:
-                # _LOGGER.info(f"数据长度为{dataSize},小于数据定义，停止解析")
+            data_size = len(array)
+            if data_size < BUS_MESSAGE_FIXED_SIZE:
+                # _LOGGER.info(f"数据长度为{data_size},小于数据定义，停止解析")
                 break
-            msg = BusMessage.parse(array)
-            messageList.append(msg)
-            total_size = BUS_MESSAGE_FIXED_SIZE + msg.payload
-            del array[0:total_size]
-        return messageList
+            payload = array[3]
+            msg_total_size = BUS_MESSAGE_FIXED_SIZE + payload
+            if data_size < msg_total_size:
+                break
+            msg = BusMessage.parse(array[0:msg_total_size])
+            message_list.append(msg)
+            del array[0:msg_total_size]
+        return message_list
 
 
 class ParseHelp:

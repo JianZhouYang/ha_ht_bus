@@ -21,7 +21,7 @@
 
 ### 方法 2：通过 [Samba](https://github.com/home-assistant/addons/tree/master/samba) 或 [FTPS](https://github.com/hassio-addons/addon-ftp) 手动安装
 
-1. 下载本仓库（无法访问 GitHub 时，可使用 [备用下载地址](https://git.prospera.cn/release/software/-/raw/main/ha_ht_bus.zip)），解压后将 `custom_components/ht_bus` 文件夹完整拷贝至 Home Assistant 的 `config/custom_components` 文件夹下，最终路径为 `/config/custom_components/ht_bus/`。
+1. 从 [GitHub Releases](https://github.com/JianZhouYang/ha_ht_bus/releases) 下载最新版本的集成压缩包，解压后将 `custom_components/ht_bus` 文件夹完整拷贝至 Home Assistant 的 `config/custom_components` 文件夹下，最终路径为 `/config/custom_components/ht_bus/`。
 2. 确认 Home Assistant 已安装集成依赖 `serialx==1.15.1`（Home Assistant 会在加载集成时按 `manifest.json` 的 `requirements` 自动安装）。
 3. 重启 Home Assistant。
 

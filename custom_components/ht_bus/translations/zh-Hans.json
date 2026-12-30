@@ -6,6 +6,7 @@
         "data": {
           "sname": "名称",
           "ip": "HTBus服务IP",
+          "pc_ip": "允许的电脑IP(多个用逗号分隔,留空则拒绝)",
           "port": "HTBus服务端口",
           "bus_id": "HTBus总线ID",
           "connection_type":"通信方式",
@@ -34,6 +35,7 @@
         "data": {
           "sname": "名称",
           "ip": "HTBus服务IP",
+          "pc_ip": "允许的电脑IP(多个用逗号分隔,留空则拒绝)",
           "port": "HTBus服务端口",
           "bus_id": "HTBus总线ID",
           "connection_type":"通信方式",

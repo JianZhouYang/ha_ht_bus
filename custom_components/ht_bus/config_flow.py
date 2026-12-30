@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import logging
 import re
 from typing import Any
@@ -25,6 +26,7 @@ from .const import (
     CONF_CHECK_DIGIT,
     CONF_CONNECTION_TYPE,
     CONF_DATA_BIT,
+    CONF_PC_IP,
     CONF_SERIAL_PORT,
     CONF_STOP_BIT,
     CONF_TCP_IP,
@@ -32,6 +34,7 @@ from .const import (
     CONN_TYPE_SERIAL,
     CONN_TYPE_TCP,
     DOMAIN,
+    parse_pc_ips,
 )
 from .ht_serial import HTSerialManager
 
@@ -47,11 +50,36 @@ def __validate_ip(ip) -> bool:
     return False
 
 
+def _config_changed_except_pc_ip(
+    data: dict[str, Any], entry_data: Mapping[str, Any]
+) -> bool:
+    """判断除 pc_ip 外的配置是否有变动."""
+    keys = (set(data) | set(entry_data)) - {CONF_PC_IP}
+    return any(data.get(key) != entry_data.get(key) for key in keys)
+
+
+def _get_title_status(title: str) -> str | None:
+    """从条目标题中提取连接状态."""
+    prefix, sep, suffix = title.rpartition("  ")
+    if not sep or "[" not in prefix:
+        return None
+    if suffix.endswith("]"):
+        suffix = suffix[:-1]
+    return suffix or None
+
+
 async def validate_input(
     hass: HomeAssistant,
     data: dict[str, Any],
+    current_entry: ConfigEntry | None = None,
 ) -> dict[str, Any]:
     """验证输入的数据."""
+
+    pc_ips = parse_pc_ips(data.get(CONF_PC_IP))
+    if any(not __validate_ip(ip) for ip in pc_ips):
+        raise InvalidPCIP
+    if CONF_PC_IP in data:
+        data[CONF_PC_IP] = ",".join(sorted(pc_ips))
 
     connection_type = data[CONF_CONNECTION_TYPE]
     if connection_type == CONN_TYPE_TCP:
@@ -78,13 +106,25 @@ async def validate_input(
         data[CONF_BAUD_RATE] = int(data[CONF_BAUD_RATE])
         uniqueid = f"serial:{data[CONF_SERIAL_PORT]}"
 
-    entries = hass.config_entries.async_entries(DOMAIN)
-    for entity in entries:
-        if connection_type == CONN_TYPE_TCP:
-            if entity.unique_id == uniqueid:
-                raise AbortFlow(reason=f"{uniqueid}已经存在")
-        elif entity.unique_id.startswith("serial:"):
-            raise SerialExists
+    skip_entry_id: str | None = None
+    check_duplicate = True
+    if current_entry is not None:
+        if _config_changed_except_pc_ip(data, current_entry.data):
+            skip_entry_id = current_entry.entry_id
+        elif parse_pc_ips(data.get(CONF_PC_IP)) != parse_pc_ips(
+            current_entry.data.get(CONF_PC_IP)
+        ):
+            check_duplicate = False
+
+    if check_duplicate:
+        for entity in hass.config_entries.async_entries(DOMAIN):
+            if entity.entry_id == skip_entry_id:
+                continue
+            if connection_type == CONN_TYPE_TCP:
+                if entity.unique_id == uniqueid:
+                    raise AbortFlow(reason=f"{uniqueid}已经存在")
+            elif entity.unique_id.startswith("serial:"):
+                raise SerialExists
 
     if connection_type == CONN_TYPE_TCP:
         title = f"{data['sname']}[{data[CONF_TCP_IP]}:{data[CONF_TCP_PORT]}  未连接]"
@@ -125,6 +165,8 @@ class HTBusConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors[CONF_TCP_IP] = "ip地址不正确"
             except InvalidPort:
                 errors[CONF_TCP_PORT] = "端口号不正确"
+            except InvalidPCIP:
+                errors[CONF_PC_IP] = "允许的电脑IP不正确"
             except AbortFlow as e:
                 errors[CONF_TCP_IP] = f"{e}"
             except SerialError:
@@ -242,6 +284,11 @@ class HTBusConfigFlow(ConfigFlow, domain=DOMAIN):
                     default="Bellavim",
                     description="名称",
                 ): str,
+                probatio.Optional(
+                    CONF_PC_IP,
+                    default="",
+                    description="允许的电脑IP(多个用逗号分隔,留空则拒绝)",
+                ): str,
             }
         )
 
@@ -268,6 +315,10 @@ class InvalidIP(HomeAssistantError):
     """无效的IP."""
 
 
+class InvalidPCIP(HomeAssistantError):
+    """无效的电脑IP白名单."""
+
+
 class SerialError(HomeAssistantError):
     """串口错误."""
 
@@ -291,15 +342,41 @@ class HTBusOptionsFlowHandler(OptionsFlow):
         if user_input is not None:
             try:
                 data = {**user_input, CONF_CONNECTION_TYPE: connection_type}
-                info = await validate_input(self.hass, data)
+                info = await validate_input(self.hass, data, self.__config_entry)
                 if connection_type == CONN_TYPE_TCP:
                     uniqueid = f"{data[CONF_TCP_IP]}:{data[CONF_TCP_PORT]}"
+                    connection_keys = (CONF_TCP_IP, CONF_TCP_PORT)
                 else:
                     uniqueid = f"serial:{data[CONF_SERIAL_PORT]}"
+                    connection_keys = (
+                        CONF_SERIAL_PORT,
+                        CONF_CHECK_DIGIT,
+                        CONF_DATA_BIT,
+                        CONF_STOP_BIT,
+                        CONF_BAUD_RATE,
+                    )
+
+                title = info["title"]
+                connection_changed = any(
+                    data.get(key) != self.__config_entry.data.get(key)
+                    for key in connection_keys
+                )
+                if not connection_changed and "  " in title:
+                    status = _get_title_status(self.__config_entry.title)
+                    if status is not None:
+                        if connection_type == CONN_TYPE_TCP:
+                            title = (
+                                f"{data['sname']}[{data[CONF_TCP_IP]}:"
+                                f"{data[CONF_TCP_PORT]}  {status}]"
+                            )
+                        else:
+                            title = (
+                                f"{data['sname']}[{data[CONF_SERIAL_PORT]}  {status}]"
+                            )
 
                 self.hass.config_entries.async_update_entry(
                     self.__config_entry,
-                    title=info["title"],
+                    title=title,
                     data=data,
                     unique_id=uniqueid,
                 )
@@ -308,6 +385,8 @@ class HTBusOptionsFlowHandler(OptionsFlow):
                 errors[CONF_TCP_IP] = "ip地址不正确"
             except InvalidPort:
                 errors[CONF_TCP_PORT] = "端口号不正确"
+            except InvalidPCIP:
+                errors[CONF_PC_IP] = "允许的电脑IP不正确"
             except AbortFlow as e:
                 errors[CONF_TCP_IP] = f"{e}"
             except SerialError:
@@ -396,6 +475,13 @@ class HTBusOptionsFlowHandler(OptionsFlow):
         schema_fields[probatio.Required(CONF_BUS_ID, description="HTBus总线ID")] = int
         schema_fields[
             probatio.Optional("sname", default="Bellavim", description="名称")
+        ] = str
+        schema_fields[
+            probatio.Optional(
+                CONF_PC_IP,
+                default="",
+                description="允许的电脑IP(多个用逗号分隔,留空则拒绝)",
+            )
         ] = str
 
         DATA_SCHEMA = probatio.Schema(schema_fields)
